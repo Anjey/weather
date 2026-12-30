@@ -11,33 +11,42 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<title>Погода у світі</title>
+<title>Weather</title>
 <style>
 :root{--bg:#eef3fa;--card:#fff;--text:#1b2433;--muted:#6b778c;--accent:#2f6fed;--line:#dde4ef;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2230;--text:#e8edf6;--muted:#93a0b5;--accent:#5b92ff;--line:#2a3548}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.w{width:100%;max-width:400px;background:var(--card);border-radius:22px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.w{width:100%;max-width:420px;background:var(--card);border-radius:22px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
 .controls{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
 select,input,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 .row{display:flex;gap:8px}
+#lang{width:76px;flex-shrink:0}
 button{width:auto;background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
 button:hover{opacity:.9}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .city{font-size:22px;font-weight:700}
 .sub{color:var(--muted);font-size:14px;margin-top:2px}
-.unit{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-shrink:0}
-.unit button{background:transparent;color:var(--muted);border-radius:0;padding:6px 10px;font-size:14px}
-.unit button.on{background:var(--accent);color:#fff}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-shrink:0}
+.seg button{background:transparent;color:var(--muted);border-radius:0;padding:6px 10px;font-size:14px}
+.seg button.on{background:var(--accent);color:#fff}
 .time{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:12px}
-.main{display:flex;align-items:center;justify-content:space-between;margin:16px 0}
+.main{display:flex;align-items:center;justify-content:space-between;margin:14px 0}
 .temp{font-size:64px;font-weight:300;line-height:1}
 .icon{font-size:64px}
-.stats{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin:10px 0 16px}
-.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;border-top:1px solid var(--line);padding-top:14px}
-.d{text-align:center;font-size:13px}
-.d .e{font-size:24px;margin:4px 0}
-.d .t{color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;color:var(--muted);font-size:14px;margin:6px 0 16px}
+.stats b{color:var(--text);font-weight:600}
+.periods{width:100%;margin-bottom:12px}
+.periods button{flex:1;padding:8px 4px}
+.hours{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.h{flex:0 0 60px;text-align:center;font-size:13px;background:var(--bg);border-radius:12px;padding:8px 4px}
+.h .e{font-size:22px;margin:4px 0}
+.h .p,.dr .p{color:var(--muted);font-size:12px}
+.dr{display:grid;grid-template-columns:78px 30px 1fr 64px;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.dr:first-child{border-top:0}
+.dr .e{font-size:22px;text-align:center}
+.dr .t{text-align:right}
+.dr .t span{color:var(--muted)}
 .msg{color:var(--muted);text-align:center;padding:24px 0;font-size:14px}
 .err{color:#d6453d}
 </style>
@@ -45,105 +54,158 @@ button:hover{opacity:.9}
 <body>
 <div class="w">
   <div class="controls">
-    <select id="sel" aria-label="Оберіть місто"></select>
+    <div class="row">
+      <select id="sel"></select>
+      <select id="lang" aria-label="Language"><option value="uk">UK</option><option value="en">EN</option><option value="pl">PL</option><option value="de">DE</option></select>
+    </div>
     <form class="row" id="f">
-      <input id="q" placeholder="Або впишіть назву міста…" autocomplete="off">
-      <button type="submit">Пошук</button>
+      <input id="q" autocomplete="off">
+      <button type="submit" id="go"></button>
     </form>
     <div id="err" class="sub err" hidden></div>
   </div>
   <div id="out"></div>
 </div>
 <script>
-const CITIES=[["Нью-Йорк",40.7128,-74.006,"США","America/New_York"],["Лондон",51.5072,-0.1276,"Велика Британія","Europe/London"],["Париж",48.8566,2.3522,"Франція","Europe/Paris"],["Токіо",35.6762,139.6503,"Японія","Asia/Tokyo"],["Дубай",25.2048,55.2708,"ОАЕ","Asia/Dubai"],["Сінгапур",1.3521,103.8198,"Сінгапур","Asia/Singapore"],["Сідней",-33.8688,151.2093,"Австралія","Australia/Sydney"],["Пекін",39.9042,116.4074,"Китай","Asia/Shanghai"],["Рим",41.9028,12.4964,"Італія","Europe/Rome"],["Лос-Анджелес",34.0522,-118.2437,"США","America/Los_Angeles"]];
-const WMO={0:["☀️","Ясно"],1:["🌤️","Переважно ясно"],2:["⛅","Мінлива хмарність"],3:["☁️","Хмарно"],45:["🌫️","Туман"],48:["🌫️","Паморозь"],51:["🌦️","Легка морось"],53:["🌦️","Морось"],55:["🌧️","Сильна морось"],56:["🌧️","Крижана морось"],57:["🌧️","Крижана морось"],61:["🌧️","Невеликий дощ"],63:["🌧️","Дощ"],65:["🌧️","Сильний дощ"],66:["🌧️","Крижаний дощ"],67:["🌧️","Крижаний дощ"],71:["🌨️","Невеликий сніг"],73:["🌨️","Сніг"],75:["❄️","Сильний сніг"],77:["🌨️","Снігові зерна"],80:["🌦️","Короткочасний дощ"],81:["🌧️","Зливи"],82:["⛈️","Сильні зливи"],85:["🌨️","Снігопад"],86:["❄️","Сильний снігопад"],95:["⛈️","Гроза"],96:["⛈️","Гроза з градом"],99:["⛈️","Гроза з градом"]};
+const CITIES=[[40.7128,-74.006,"America/New_York"],[51.5072,-0.1276,"Europe/London"],[48.8566,2.3522,"Europe/Paris"],[35.6762,139.6503,"Asia/Tokyo"],[25.2048,55.2708,"Asia/Dubai"],[1.3521,103.8198,"Asia/Singapore"],[-33.8688,151.2093,"Australia/Sydney"],[39.9042,116.4074,"Asia/Shanghai"],[41.9028,12.4964,"Europe/Rome"],[34.0522,-118.2437,"America/Los_Angeles"]];
+const LOC={uk:"uk-UA",en:"en-GB",pl:"pl-PL",de:"de-DE"};
+const I={
+uk:{names:["Нью-Йорк","Лондон","Париж","Токіо","Дубай","Сінгапур","Сідней","Пекін","Рим","Лос-Анджелес"],ph:"Або впишіть назву міста…",go:"Пошук",custom:"— власне місто —",load:"Завантаження погоди…",fail:"Не вдалося завантажити погоду. Перевірте підключення до інтернету.",nf:q=>`Місто «${q}» не знайдено.`,serr:"Пошук не вдався: потрібен інтернет.",feels:"Відчувається",hum:"Вологість",wind:"Вітер",press:"Тиск",prec:"Опади",kmh:"км/г",hpa:"гПа",mm:"мм",p1:"24 год",p3:"3 дні",p7:"7 днів",p14:"14 днів",today:"Сьогодні",
+ wc:{clear:"Ясно",mclear:"Переважно ясно",pcloud:"Мінлива хмарність",cloud:"Хмарно",fog:"Туман",drizzle:"Морось",rain:"Дощ",hrain:"Сильний дощ",frz:"Крижаний дощ",snow:"Сніг",hsnow:"Сильний сніг",shower:"Короткочасний дощ",thunder:"Гроза"}},
+en:{names:["New York","London","Paris","Tokyo","Dubai","Singapore","Sydney","Beijing","Rome","Los Angeles"],ph:"Or type a city name…",go:"Search",custom:"— custom city —",load:"Loading weather…",fail:"Could not load weather. Check your internet connection.",nf:q=>`City “${q}” not found.`,serr:"Search failed: internet required.",feels:"Feels like",hum:"Humidity",wind:"Wind",press:"Pressure",prec:"Precipitation",kmh:"km/h",hpa:"hPa",mm:"mm",p1:"24 h",p3:"3 days",p7:"7 days",p14:"14 days",today:"Today",
+ wc:{clear:"Clear",mclear:"Mostly clear",pcloud:"Partly cloudy",cloud:"Cloudy",fog:"Fog",drizzle:"Drizzle",rain:"Rain",hrain:"Heavy rain",frz:"Freezing rain",snow:"Snow",hsnow:"Heavy snow",shower:"Showers",thunder:"Thunderstorm"}},
+pl:{names:["Nowy Jork","Londyn","Paryż","Tokio","Dubaj","Singapur","Sydney","Pekin","Rzym","Los Angeles"],ph:"Lub wpisz nazwę miasta…",go:"Szukaj",custom:"— własne miasto —",load:"Ładowanie pogody…",fail:"Nie udało się pobrać pogody. Sprawdź połączenie z internetem.",nf:q=>`Nie znaleziono miasta „${q}”.`,serr:"Wyszukiwanie nie powiodło się: wymagany internet.",feels:"Odczuwalna",hum:"Wilgotność",wind:"Wiatr",press:"Ciśnienie",prec:"Opady",kmh:"km/h",hpa:"hPa",mm:"mm",p1:"24 godz.",p3:"3 dni",p7:"7 dni",p14:"14 dni",today:"Dzisiaj",
+ wc:{clear:"Bezchmurnie",mclear:"Przeważnie pogodnie",pcloud:"Częściowe zachmurzenie",cloud:"Pochmurno",fog:"Mgła",drizzle:"Mżawka",rain:"Deszcz",hrain:"Ulewny deszcz",frz:"Marznący deszcz",snow:"Śnieg",hsnow:"Intensywny śnieg",shower:"Przelotny deszcz",thunder:"Burza"}},
+de:{names:["New York","London","Paris","Tokio","Dubai","Singapur","Sydney","Peking","Rom","Los Angeles"],ph:"Oder Stadtnamen eingeben…",go:"Suchen",custom:"— eigene Stadt —",load:"Wetter wird geladen…",fail:"Wetter konnte nicht geladen werden. Internetverbindung prüfen.",nf:q=>`Stadt „${q}“ nicht gefunden.`,serr:"Suche fehlgeschlagen: Internet erforderlich.",feels:"Gefühlt",hum:"Luftfeuchte",wind:"Wind",press:"Druck",prec:"Niederschlag",kmh:"km/h",hpa:"hPa",mm:"mm",p1:"24 Std.",p3:"3 Tage",p7:"7 Tage",p14:"14 Tage",today:"Heute",
+ wc:{clear:"Klar",mclear:"Überwiegend klar",pcloud:"Teils bewölkt",cloud:"Bewölkt",fog:"Nebel",drizzle:"Nieselregen",rain:"Regen",hrain:"Starkregen",frz:"Gefrierender Regen",snow:"Schnee",hsnow:"Starker Schneefall",shower:"Schauer",thunder:"Gewitter"}}
+};
+const WC={0:["☀️","clear"],1:["🌤️","mclear"],2:["⛅","pcloud"],3:["☁️","cloud"],45:["🌫️","fog"],48:["🌫️","fog"],51:["🌦️","drizzle"],53:["🌦️","drizzle"],55:["🌧️","drizzle"],56:["🌧️","frz"],57:["🌧️","frz"],61:["🌧️","rain"],63:["🌧️","rain"],65:["🌧️","hrain"],66:["🌧️","frz"],67:["🌧️","frz"],71:["🌨️","snow"],73:["🌨️","snow"],75:["❄️","hsnow"],77:["🌨️","snow"],80:["🌦️","shower"],81:["🌧️","shower"],82:["🌧️","hrain"],85:["🌨️","snow"],86:["❄️","hsnow"],95:["⛈️","thunder"],96:["⛈️","thunder"],99:["⛈️","thunder"]};
 const $=id=>document.getElementById(id);
 const sel=$("sel"),out=$("out"),err=$("err");
-let unit="C",timer=null;
-try{unit=localStorage.getItem("wunit")==="F"?"F":"C"}catch(e){}
-let S={name:"",country:"",tz:null,data:null,status:"loading"};
-
-CITIES.forEach((c,i)=>sel.add(new Option(c[0],i)));
-sel.add(new Option("— власне місто —","custom"));
-
-const showErr=t=>{err.textContent=t;err.hidden=!t};
-const wmo=c=>WMO[c]||["🌡️","—"];
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+let lang=store("wlang");if(!I[lang])lang="uk";
+let unit=store("wunit")==="F"?"F":"C";
+let period=store("wperiod");if(!["1","3","7","14"].includes(period))period="1";
+let S={idx:0,name:"",country:"",tz:CITIES[0][2],data:null,status:"loading"},timer=null,req=0;
+const T=()=>I[lang];
 const conv=c=>Math.round(unit==="F"?c*9/5+32:c);
+const wc=code=>{const w=WC[code]||["🌡️","clear"];return[w[0],T().wc[w[1]]]};
+const showErr=t=>{err.textContent=t;err.hidden=!t};
+
+function buildSelect(){
+  const keep=S.idx!=null?String(S.idx):"custom";
+  sel.innerHTML="";
+  T().names.forEach((n,i)=>sel.add(new Option(n,i)));
+  sel.add(new Option(T().custom,"custom"));
+  sel.value=keep;
+  $("q").placeholder=T().ph;$("go").textContent=T().go;
+  document.documentElement.lang=lang;$("lang").value=lang;
+}
 
 function fmtTime(){
   const n=new Date(),o={timeZone:S.tz};
   try{
-    $("time").textContent=n.toLocaleTimeString("uk-UA",{...o,hour:"2-digit",minute:"2-digit",second:"2-digit"});
-    $("date").textContent=n.toLocaleDateString("uk-UA",{...o,weekday:"long",day:"numeric",month:"long"});
+    $("time").textContent=n.toLocaleTimeString(LOC[lang],{...o,hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    $("date").textContent=n.toLocaleDateString(LOC[lang],{...o,weekday:"long",day:"numeric",month:"long"});
   }catch(e){}
 }
 
+function forecastHTML(d){
+  const t=T();
+  const tabs=["1","3","7","14"].map(p=>`<button type="button" data-p="${p}" class="${p===period?"on":""}">${t["p"+p]}</button>`).join("");
+  let body="";
+  if(period==="1"){
+    const ct=d.current.time.slice(0,13);
+    let s=d.hourly.time.findIndex(x=>x.slice(0,13)>=ct);if(s<0)s=0;
+    for(let i=s;i<s+24&&i<d.hourly.time.length;i++){
+      const [e]=wc(d.hourly.weather_code[i]),pp=d.hourly.precipitation_probability[i];
+      body+=`<div class="h"><div>${d.hourly.time[i].slice(11,16)}</div><div class="e">${e}</div><div>${conv(d.hourly.temperature_2m[i])}°</div><div class="p">💧${pp==null?"–":pp+"%"}</div></div>`;
+    }
+    body=`<div class="hours">${body}</div>`;
+  }else{
+    const n=+period;
+    for(let i=0;i<n&&i<d.daily.time.length;i++){
+      const [e,tx]=wc(d.daily.weather_code[i]);
+      const lbl=i===0?t.today:new Date(d.daily.time[i]+"T12:00:00").toLocaleDateString(LOC[lang],{weekday:"short",day:"numeric",month:"numeric"});
+      const pp=d.daily.precipitation_probability_max[i],mm=d.daily.precipitation_sum[i];
+      body+=`<div class="dr"><div>${lbl}</div><div class="e" title="${tx}">${e}</div><div class="p">💧 ${pp==null?"–":pp+"%"} · ${mm==null?"–":mm.toFixed(1)} ${t.mm}</div><div class="t">${conv(d.daily.temperature_2m_max[i])}° <span>${conv(d.daily.temperature_2m_min[i])}°</span></div></div>`;
+    }
+  }
+  return `<div class="seg periods">${tabs}</div>${body}`;
+}
+
 function weatherHTML(){
-  if(S.status==="loading")return '<div class="msg">Завантаження погоди…</div>';
-  if(S.status==="error")return '<div class="msg">Не вдалося завантажити погоду. Відкрийте файл у звичайному браузері з доступом до інтернету (не у вбудованому перегляді).</div>';
-  const d=S.data,c=d.current,[ic,tx]=wmo(c.weather_code);
-  const days=d.daily.time.map((t,i)=>{
-    const [e]=wmo(d.daily.weather_code[i]);
-    const wd=new Date(t+"T12:00:00").toLocaleDateString("uk-UA",{weekday:"short"});
-    return `<div class="d"><div>${wd}</div><div class="e">${e}</div><div>${conv(d.daily.temperature_2m_max[i])}°</div><div class="t">${conv(d.daily.temperature_2m_min[i])}°</div></div>`;
-  }).join("");
+  const t=T();
+  if(S.status==="loading")return `<div class="msg">${t.load}</div>`;
+  if(S.status==="error")return `<div class="msg">${t.fail}</div>`;
+  const d=S.data,c=d.current,[ic,tx]=wc(c.weather_code);
   return `<div class="main"><div><div class="temp">${conv(c.temperature_2m)}°${unit}</div><div>${tx}</div></div><div class="icon">${ic}</div></div>
-    <div class="stats"><span>Відчувається: ${conv(c.apparent_temperature)}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${Math.round(c.wind_speed_10m)} км/г</span></div>
-    <div class="days">${days}</div>`;
+  <div class="stats">
+    <div>${t.feels}: <b>${conv(c.apparent_temperature)}°</b></div>
+    <div>${t.hum}: <b>${c.relative_humidity_2m}%</b></div>
+    <div>${t.wind}: <b>${Math.round(c.wind_speed_10m)} ${t.kmh}</b></div>
+    <div>${t.press}: <b>${Math.round(c.surface_pressure)} ${t.hpa}</b></div>
+    <div>${t.prec}: <b>${c.precipitation} ${t.mm}</b></div>
+  </div>${forecastHTML(d)}`;
 }
 
 function render(){
-  out.innerHTML=`<div class="top"><div><div class="city">${S.name}</div><div class="sub">${S.country}</div></div>
-    <div class="unit"><button type="button" data-u="C" class="${unit==="C"?"on":""}">°C</button><button type="button" data-u="F" class="${unit==="F"?"on":""}">°F</button></div></div>
+  const name=S.idx!=null?T().names[S.idx]:S.name;
+  out.innerHTML=`<div class="top"><div><div class="city">${name}</div><div class="sub">${S.country||S.tz}</div></div>
+    <div class="seg"><button type="button" data-u="C" class="${unit==="C"?"on":""}">°C</button><button type="button" data-u="F" class="${unit==="F"?"on":""}">°F</button></div></div>
     <div class="time" id="time"></div><div class="sub" id="date" style="text-transform:capitalize"></div>
     ${weatherHTML()}`;
-  fmtTime();
-  clearInterval(timer);timer=setInterval(fmtTime,1000);
+  fmtTime();clearInterval(timer);timer=setInterval(fmtTime,1000);
 }
 
 out.addEventListener("click",e=>{
-  const u=e.target.dataset&&e.target.dataset.u;
-  if(!u||u===unit)return;
-  unit=u;try{localStorage.setItem("wunit",u)}catch(x){}
-  render();
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.u&&b.dataset.u!==unit){unit=b.dataset.u;store("wunit",unit);render()}
+  if(b.dataset.p&&b.dataset.p!==period){period=b.dataset.p;store("wperiod",period);render()}
 });
 
-async function load(name,lat,lon,country,tz){
+async function load(idx,name,lat,lon,country,tz){
   showErr("");
-  S={name,country,tz,data:null,status:"loading"};
-  render(); // година показується одразу, ще до завантаження погоди
+  const my=++req;
+  S={idx,name,country,tz,data:null,status:"loading"};
+  render();
   try{
-    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto`);
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,surface_pressure,precipitation&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&forecast_days=14&timezone=auto`);
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
-    if(name!==S.name)return;
+    if(my!==req)return;
     S.data=d;S.tz=d.timezone||tz;S.status="ok";
-  }catch(e){if(name===S.name)S.status="error"}
-  render();
+  }catch(e){if(my===req)S.status="error"}
+  if(my===req)render();
 }
+
+function loadPreset(i){const c=CITIES[i];$("q").value="";load(i,"",c[0],c[1],"",c[2])}
 
 sel.addEventListener("change",()=>{
   if(sel.value==="custom"){$("q").focus();return}
-  const c=CITIES[sel.value];$("q").value="";load(c[0],c[1],c[2],c[3],c[4]);
+  loadPreset(+sel.value);
+});
+
+$("lang").addEventListener("change",e=>{
+  lang=e.target.value;store("wlang",lang);showErr("");buildSelect();render();
 });
 
 $("f").addEventListener("submit",async e=>{
   e.preventDefault();
-  const q=$("q").value.trim();
-  if(!q)return;
+  const q=$("q").value.trim();if(!q)return;
   showErr("");
   try{
-    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=uk`);
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=${lang}`);
     const d=await r.json();
-    if(!d.results||!d.results.length){showErr(`Місто «${q}» не знайдено.`);return}
+    if(!d.results||!d.results.length){showErr(T().nf(q));return}
     const p=d.results[0];
     sel.value="custom";
-    load(p.name,p.latitude,p.longitude,[p.admin1,p.country].filter(Boolean).join(", "),p.timezone);
-  }catch(x){showErr("Пошук міста не вдався: потрібен доступ до інтернету.")}
+    load(null,p.name,p.latitude,p.longitude,[p.admin1,p.country].filter(Boolean).join(", "),p.timezone);
+  }catch(x){showErr(T().serr)}
 });
 
-sel.value=0;
-load(...CITIES[0]);
+buildSelect();
+loadPreset(0);
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
 </script>
 </body>
