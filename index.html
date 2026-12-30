@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Погода">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Погода у світі</title>
+<style>
+:root{--bg:#eef3fa;--card:#fff;--text:#1b2433;--muted:#6b778c;--accent:#2f6fed;--line:#dde4ef;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2230;--text:#e8edf6;--muted:#93a0b5;--accent:#5b92ff;--line:#2a3548}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.w{width:100%;max-width:400px;background:var(--card);border-radius:22px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.controls{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+select,input,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+.row{display:flex;gap:8px}
+button{width:auto;background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
+button:hover{opacity:.9}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.city{font-size:22px;font-weight:700}
+.sub{color:var(--muted);font-size:14px;margin-top:2px}
+.unit{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-shrink:0}
+.unit button{background:transparent;color:var(--muted);border-radius:0;padding:6px 10px;font-size:14px}
+.unit button.on{background:var(--accent);color:#fff}
+.time{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:12px}
+.main{display:flex;align-items:center;justify-content:space-between;margin:16px 0}
+.temp{font-size:64px;font-weight:300;line-height:1}
+.icon{font-size:64px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin:10px 0 16px}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;border-top:1px solid var(--line);padding-top:14px}
+.d{text-align:center;font-size:13px}
+.d .e{font-size:24px;margin:4px 0}
+.d .t{color:var(--muted)}
+.msg{color:var(--muted);text-align:center;padding:24px 0;font-size:14px}
+.err{color:#d6453d}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="controls">
+    <select id="sel" aria-label="Оберіть місто"></select>
+    <form class="row" id="f">
+      <input id="q" placeholder="Або впишіть назву міста…" autocomplete="off">
+      <button type="submit">Пошук</button>
+    </form>
+    <div id="err" class="sub err" hidden></div>
+  </div>
+  <div id="out"></div>
+</div>
+<script>
+const CITIES=[["Нью-Йорк",40.7128,-74.006,"США","America/New_York"],["Лондон",51.5072,-0.1276,"Велика Британія","Europe/London"],["Париж",48.8566,2.3522,"Франція","Europe/Paris"],["Токіо",35.6762,139.6503,"Японія","Asia/Tokyo"],["Дубай",25.2048,55.2708,"ОАЕ","Asia/Dubai"],["Сінгапур",1.3521,103.8198,"Сінгапур","Asia/Singapore"],["Сідней",-33.8688,151.2093,"Австралія","Australia/Sydney"],["Пекін",39.9042,116.4074,"Китай","Asia/Shanghai"],["Рим",41.9028,12.4964,"Італія","Europe/Rome"],["Лос-Анджелес",34.0522,-118.2437,"США","America/Los_Angeles"]];
+const WMO={0:["☀️","Ясно"],1:["🌤️","Переважно ясно"],2:["⛅","Мінлива хмарність"],3:["☁️","Хмарно"],45:["🌫️","Туман"],48:["🌫️","Паморозь"],51:["🌦️","Легка морось"],53:["🌦️","Морось"],55:["🌧️","Сильна морось"],56:["🌧️","Крижана морось"],57:["🌧️","Крижана морось"],61:["🌧️","Невеликий дощ"],63:["🌧️","Дощ"],65:["🌧️","Сильний дощ"],66:["🌧️","Крижаний дощ"],67:["🌧️","Крижаний дощ"],71:["🌨️","Невеликий сніг"],73:["🌨️","Сніг"],75:["❄️","Сильний сніг"],77:["🌨️","Снігові зерна"],80:["🌦️","Короткочасний дощ"],81:["🌧️","Зливи"],82:["⛈️","Сильні зливи"],85:["🌨️","Снігопад"],86:["❄️","Сильний снігопад"],95:["⛈️","Гроза"],96:["⛈️","Гроза з градом"],99:["⛈️","Гроза з градом"]};
+const $=id=>document.getElementById(id);
+const sel=$("sel"),out=$("out"),err=$("err");
+let unit="C",timer=null;
+try{unit=localStorage.getItem("wunit")==="F"?"F":"C"}catch(e){}
+let S={name:"",country:"",tz:null,data:null,status:"loading"};
+
+CITIES.forEach((c,i)=>sel.add(new Option(c[0],i)));
+sel.add(new Option("— власне місто —","custom"));
+
+const showErr=t=>{err.textContent=t;err.hidden=!t};
+const wmo=c=>WMO[c]||["🌡️","—"];
+const conv=c=>Math.round(unit==="F"?c*9/5+32:c);
+
+function fmtTime(){
+  const n=new Date(),o={timeZone:S.tz};
+  try{
+    $("time").textContent=n.toLocaleTimeString("uk-UA",{...o,hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    $("date").textContent=n.toLocaleDateString("uk-UA",{...o,weekday:"long",day:"numeric",month:"long"});
+  }catch(e){}
+}
+
+function weatherHTML(){
+  if(S.status==="loading")return '<div class="msg">Завантаження погоди…</div>';
+  if(S.status==="error")return '<div class="msg">Не вдалося завантажити погоду. Відкрийте файл у звичайному браузері з доступом до інтернету (не у вбудованому перегляді).</div>';
+  const d=S.data,c=d.current,[ic,tx]=wmo(c.weather_code);
+  const days=d.daily.time.map((t,i)=>{
+    const [e]=wmo(d.daily.weather_code[i]);
+    const wd=new Date(t+"T12:00:00").toLocaleDateString("uk-UA",{weekday:"short"});
+    return `<div class="d"><div>${wd}</div><div class="e">${e}</div><div>${conv(d.daily.temperature_2m_max[i])}°</div><div class="t">${conv(d.daily.temperature_2m_min[i])}°</div></div>`;
+  }).join("");
+  return `<div class="main"><div><div class="temp">${conv(c.temperature_2m)}°${unit}</div><div>${tx}</div></div><div class="icon">${ic}</div></div>
+    <div class="stats"><span>Відчувається: ${conv(c.apparent_temperature)}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${Math.round(c.wind_speed_10m)} км/г</span></div>
+    <div class="days">${days}</div>`;
+}
+
+function render(){
+  out.innerHTML=`<div class="top"><div><div class="city">${S.name}</div><div class="sub">${S.country}</div></div>
+    <div class="unit"><button type="button" data-u="C" class="${unit==="C"?"on":""}">°C</button><button type="button" data-u="F" class="${unit==="F"?"on":""}">°F</button></div></div>
+    <div class="time" id="time"></div><div class="sub" id="date" style="text-transform:capitalize"></div>
+    ${weatherHTML()}`;
+  fmtTime();
+  clearInterval(timer);timer=setInterval(fmtTime,1000);
+}
+
+out.addEventListener("click",e=>{
+  const u=e.target.dataset&&e.target.dataset.u;
+  if(!u||u===unit)return;
+  unit=u;try{localStorage.setItem("wunit",u)}catch(x){}
+  render();
+});
+
+async function load(name,lat,lon,country,tz){
+  showErr("");
+  S={name,country,tz,data:null,status:"loading"};
+  render(); // година показується одразу, ще до завантаження погоди
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto`);
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    if(name!==S.name)return;
+    S.data=d;S.tz=d.timezone||tz;S.status="ok";
+  }catch(e){if(name===S.name)S.status="error"}
+  render();
+}
+
+sel.addEventListener("change",()=>{
+  if(sel.value==="custom"){$("q").focus();return}
+  const c=CITIES[sel.value];$("q").value="";load(c[0],c[1],c[2],c[3],c[4]);
+});
+
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const q=$("q").value.trim();
+  if(!q)return;
+  showErr("");
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=uk`);
+    const d=await r.json();
+    if(!d.results||!d.results.length){showErr(`Місто «${q}» не знайдено.`);return}
+    const p=d.results[0];
+    sel.value="custom";
+    load(p.name,p.latitude,p.longitude,[p.admin1,p.country].filter(Boolean).join(", "),p.timezone);
+  }catch(x){showErr("Пошук міста не вдався: потрібен доступ до інтернету.")}
+});
+
+sel.value=0;
+load(...CITIES[0]);
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
+</script>
+</body>
+</html>
